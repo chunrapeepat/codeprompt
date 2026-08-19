@@ -1,4 +1,4 @@
-import { Button, Card, Divider, Input, Progress } from "antd";
+import { Button, Card, Checkbox, Divider, Input, Progress } from "antd";
 import { useEffect, useMemo, useState } from "react";
 import { StepHeading } from "../common/components";
 import { GithubFileObject } from "../common/github.interface";
@@ -6,6 +6,7 @@ import {
   countTokens,
   getMonacoLanguageFromFilename,
   numberWithCommas,
+  removeComments,
 } from "../utils/helper";
 import MonacoEditor from "@monaco-editor/react";
 import { DeleteOutlined } from "@ant-design/icons";
@@ -31,6 +32,7 @@ const ConfigPrompt = ({ model, files, onSubmit }: ConfigPromptProps) => {
     useState<
       (GithubFileObject & { isExpanded?: boolean; tokenUsed?: number })[]
     >(files);
+  const [stripComments, setStripComments] = useState<boolean>(false);
   const [timeoutId, setTimeoutId] = useState<NodeJS.Timeout | undefined>(
     undefined
   );
@@ -47,6 +49,16 @@ const ConfigPrompt = ({ model, files, onSubmit }: ConfigPromptProps) => {
     setEditedFiles(newEditedFiles);
   }, [files]);
 
+  useEffect(() => {
+    const newEditedFiles = editedFiles.map((file) => ({
+      ...file,
+      tokenUsed: countTokens(
+        stripComments ? removeComments(file.content, file.name) : file.content
+      ),
+    }));
+    setEditedFiles(newEditedFiles);
+  }, [stripComments]);
+
   const totalTokenUsed =
     editedFiles.map((file) => file.tokenUsed || 0).reduce((a, b) => a + b) +
     instructionTokenUsed +
@@ -59,7 +71,13 @@ const ConfigPrompt = ({ model, files, onSubmit }: ConfigPromptProps) => {
       .replace(
         "$GIT_REPO_FILES$",
         editedFiles
-          .map((file) => `----\n${file.path}\n${file.content}`)
+          .map((file) =>
+            `----\n${file.path}\n${
+              stripComments
+                ? removeComments(file.content, file.name)
+                : file.content
+            }`
+          )
           .join("\n")
       );
 
@@ -91,6 +109,13 @@ const ConfigPrompt = ({ model, files, onSubmit }: ConfigPromptProps) => {
   return (
     <div style={{ marginTop: 40 }}>
       <StepHeading>3. Config Prompt</StepHeading>
+      <Checkbox
+        checked={stripComments}
+        onChange={(e) => setStripComments(e.target.checked)}
+        style={{ marginBottom: 15, color: "#555", fontStyle: "italic" }}
+      >
+        Remove comments from files
+      </Checkbox>
       {editedFiles.map((file, index) => (
         <Card
           key={index}

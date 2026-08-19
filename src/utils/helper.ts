@@ -109,3 +109,71 @@ export function getMonacoLanguageFromFilename(filename: string): string {
 
   return monacoLanguage;
 }
+
+const C_STYLE_COMMENT_EXTENSIONS = [
+  ".js",
+  ".jsx",
+  ".ts",
+  ".tsx",
+  ".java",
+  ".c",
+  ".h",
+  ".cpp",
+  ".cc",
+  ".hpp",
+  ".cs",
+  ".go",
+  ".php",
+  ".rs",
+  ".swift",
+  ".scala",
+];
+const HASH_COMMENT_EXTENSIONS = [
+  ".py",
+  ".rb",
+  ".sh",
+  ".bash",
+  ".zsh",
+  ".yml",
+  ".yaml",
+  ".toml",
+  ".ini",
+];
+const DASH_COMMENT_EXTENSIONS = [".sql"];
+const BLOCK_COMMENT_EXTENSIONS = [".css", ".less", ".scss"];
+const HTML_COMMENT_EXTENSIONS = [".html", ".htm", ".xml"];
+
+export function removeComments(content: string, filename: string): string {
+  const fileExtension = filename
+    .slice(filename.lastIndexOf("."))
+    .toLowerCase();
+
+  if (C_STYLE_COMMENT_EXTENSIONS.includes(fileExtension)) {
+    // Strip block comments first so that line comment markers inside
+    // them are removed along with the rest of the block.
+    const withoutBlockComments = content.replace(/\/\*[\s\S]*?\*\//g, "");
+    // Do not treat "//" directly preceded by ":" as a comment so that
+    // URLs such as "https://example.com" are preserved.
+    return withoutBlockComments.replace(/(^|[^:])\/\/[^\n]*/g, "$1");
+  }
+
+  if (BLOCK_COMMENT_EXTENSIONS.includes(fileExtension)) {
+    return content.replace(/\/\*[\s\S]*?\*\//g, "");
+  }
+
+  if (HASH_COMMENT_EXTENSIONS.includes(fileExtension)) {
+    return content.replace(/(\s|^)#[^\n]*/gm, "$1");
+  }
+
+  if (DASH_COMMENT_EXTENSIONS.includes(fileExtension)) {
+    return content
+      .replace(/\/\*[\s\S]*?\*\//g, "")
+      .replace(/--[^\n]*/g, "");
+  }
+
+  if (HTML_COMMENT_EXTENSIONS.includes(fileExtension)) {
+    return content.replace(/<!--[\s\S]*?-->/g, "");
+  }
+
+  return content;
+}
